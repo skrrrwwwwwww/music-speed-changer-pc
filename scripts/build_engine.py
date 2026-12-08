@@ -100,9 +100,9 @@ args = [
     "sounddevice",
     "--collect-all",
     "_soundfile_data",
-    # Ресурсы
+    # Ресурсы. Разделитель путей разный: ":" на Linux/macOS, ";" на Windows.
     "--add-data",
-    f"{ROOT / 'python' / 'msc'}:msc",
+    f"{ROOT / 'python' / 'msc'}{os.pathsep}msc",
 ]
 for mod in EXCLUDES:
     args += ["--exclude-module", mod]

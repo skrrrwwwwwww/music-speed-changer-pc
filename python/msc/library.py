@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import threading
 import time
 from pathlib import Path
@@ -57,7 +58,21 @@ JUNK_PATH_MARKERS = (
     "/.venv/", "/site-packages/", "/.next/", "/.cache/",
 )
 
-CONFIG_DIR = Path(os.path.expanduser("~")) / ".config" / "Music Speed Changer"
+def _config_dir() -> Path:
+    """Каталог настроек, совпадающий с app.getPath('userData') в Electron.
+
+    Linux: ~/.config, Windows: %APPDATA%, macOS: ~/Library/Application Support.
+    """
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+    elif sys.platform == "darwin":
+        base = str(Path.home() / "Library" / "Application Support")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "Music Speed Changer"
+
+
+CONFIG_DIR = _config_dir()
 CACHE_FILE = CONFIG_DIR / "library.json"
 SETTINGS_FILE = CONFIG_DIR / "library-roots.json"
 

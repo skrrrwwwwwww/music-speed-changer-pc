@@ -42,7 +42,7 @@ const pkg = require("./package.json");
 const cfg = JSON.parse(JSON.stringify(pkg.build));
 const bundle = process.env.MSC_BUNDLE_FFMPEG === "1";
 if (bundle) {
-  cfg.extraResources.push(
+  cfg.linux.extraResources.push(
     { from: "build/ffmpeg/${os}/ffmpeg", to: "bin/ffmpeg" },
     { from: "build/ffmpeg/${os}/ffprobe", to: "bin/ffprobe" }
   );

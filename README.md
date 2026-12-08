@@ -72,6 +72,32 @@ sudo pacman -U ./music-speed-changer-<версия>-1-x86_64.pkg.tar.zst
 Собрать такой пакет из исходников: `./scripts/build_arch.sh`
 (нужны `base-devel`, `ffmpeg`, `portaudio`; результат — в `dist/`).
 
+### Готовый пакет для Windows
+
+В релизах на GitHub лежат два файла:
+
+* `music-speed-changer-<версия>-windows-setup.exe` — установщик: ярлык в меню,
+  удаление через «Приложения и возможности»;
+* `music-speed-changer-<версия>-windows-portable.exe` — один файл, работает
+  без установки.
+
+Подписи у сборки нет, поэтому SmartScreen может показать «Неизвестный
+издатель». Нужно нажать «Подробнее» → «Выполнить в любом случае».
+
+Воспроизведение (mp3, flac, ogg, wav, m4a) работает сразу. Для экспорта и
+нестандартных форматов нужен `ffmpeg`: `winget install Gyan.FFmpeg` либо
+положить `ffmpeg.exe` и `ffprobe.exe` в папку с `msc-engine.exe`.
+
+Собрать самому на Windows:
+
+```powershell
+.\scripts\build_win.ps1
+```
+
+Нужны Python 3.12 x64 и Node.js 20+. Результат — в `dist\`.
+Тег `v*` в GitHub запускает `.github/workflows/build-packages.yml`: он
+собирает exe и пакет Arch Linux и прикрепляет их к релизу.
+
 ### Сборка пакета из исходников
 
 ```bash

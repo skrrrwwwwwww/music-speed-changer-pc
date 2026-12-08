@@ -78,8 +78,11 @@ class Sidecar {
     const env = { ...process.env, PYTHONIOENCODING: 'utf-8' };
     if (!frozen) env.PYTHONPATH = this.resolvePythonPath();
     // Приложенный ffmpeg имеет приоритет над системным — версия с rubberband.
-    const bundledFfmpeg = path.join(this.resourcesDir(), 'bin', 'ffmpeg');
+    // На Windows файлы называются ffmpeg.exe и ffprobe.exe.
+    const bundledFfmpeg = path.join(this.resourcesDir(), 'bin', binName('ffmpeg'));
+    const bundledFfprobe = path.join(this.resourcesDir(), 'bin', binName('ffprobe'));
     if (frozen && isExecutable(bundledFfmpeg)) env.MSC_FFMPEG = bundledFfmpeg;
+    if (frozen && isExecutable(bundledFfprobe)) env.MSC_FFPROBE = bundledFfprobe;
     const ffDir = ffmpegBinDir(env.MSC_FFMPEG || bundledFfmpeg);
     if (ffDir) env.PATH = ffDir + path.delimiter + (env.PATH || '');
 
@@ -270,7 +273,9 @@ function ffmpegBinDir(candidate) {
   if (!candidate) return '';
   const dir = path.dirname(candidate);
   try {
-    return isExecutable(path.join(dir, 'ffprobe')) || isExecutable(path.join(dir, 'ffmpeg')) ? dir : '';
+    const probe = isExecutable(path.join(dir, binName('ffprobe')));
+    const ffmpeg = isExecutable(path.join(dir, binName('ffmpeg')));
+    return probe || ffmpeg ? dir : '';
   } catch {
     return '';
   }

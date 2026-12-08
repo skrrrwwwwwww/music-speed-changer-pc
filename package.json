@@ -1,7 +1,7 @@
 {
   "name": "music-speed-changer",
   "productName": "Music Speed Changer",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Настольный аналог Android-приложения Music Speed Changer: темп и тон аудио в реальном времени (Python DSP + Electron UI)",
   "main": "electron/main.js",
   "private": true,
@@ -55,14 +55,14 @@
       "buildResources": "assets"
     },
     "files": ["electron/**/*", "renderer/**/*", "package.json"],
-    "extraResources": [
-      {
-        "from": "build/pyinstaller/msc-engine",
-        "to": "bin/msc-engine"
-      }
-    ],
     "linux": {
       "target": ["deb"],
+      "extraResources": [
+        {
+          "from": "build/pyinstaller/msc-engine",
+          "to": "bin/msc-engine"
+        }
+      ],
       "executableName": "music-speed-changer",
       "category": "AudioVideo",
       "icon": "assets/icon.png",
@@ -116,13 +116,39 @@
       "fpm": []
     },
     "win": {
-      "target": ["nsis", "portable"],
-      "icon": "assets/icon.png"
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "assets/icon.png",
+      "extraResources": [
+        {
+          "from": "build/pyinstaller/msc-engine.exe",
+          "to": "bin/msc-engine.exe"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Music Speed Changer",
+      "artifactName": "music-speed-changer-${version}-windows-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "music-speed-changer-${version}-windows-portable.${ext}"
     },
     "mac": {
       "target": ["dmg"],
       "category": "public.app-category.music",
-      "icon": "assets/icon.png"
+      "icon": "assets/icon.png",
+      "extraResources": [
+        {
+          "from": "build/pyinstaller/msc-engine",
+          "to": "bin/msc-engine"
+        }
+      ]
     }
   }
 }
