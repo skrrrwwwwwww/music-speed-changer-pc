@@ -18,6 +18,32 @@ import threading
 import time
 
 
+def kill_tree(proc: subprocess.Popen) -> None:
+    """Убивает процесс вместе с дочерними.
+
+    PyInstaller onefile запускает дочерний процесс и передаёт ему те же
+    дескрипторы stdout/stderr. Если убить только родителя, чтение
+    stderr никогда не закончится: дочерний процесс держит трубу открытой.
+    """
+    if proc.poll() is not None:
+        return
+    if sys.platform == "win32":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=15,
+            )
+            return
+        except Exception:  # noqa: BLE001
+            pass
+    try:
+        proc.kill()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("укажите путь к движку", file=sys.stderr)
@@ -29,7 +55,7 @@ def main() -> int:
         [exe, "--silent"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -70,12 +96,6 @@ def main() -> int:
         proc.stdin.flush()
         caps = read_until(lambda m: m.get("id") == 1)
         result = caps.get("result") or {}
-        proc.stdin.write(json.dumps({"cmd": "quit"}) + "\n")
-        proc.stdin.flush()
-        try:
-            proc.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            proc.kill()
         print(
             "OK: движок запустился, "
             f"ffmpeg={result.get('ffmpeg')} "
@@ -86,10 +106,15 @@ def main() -> int:
         return 0
     finally:
         if proc.poll() is None:
-            proc.kill()
-        err = (proc.stderr.read() if proc.stderr else "") or ""
-        if err.strip() and proc.returncode not in (0, None):
-            print(err[-2000:], file=sys.stderr)
+            proc.stdin.close() if proc.stdin else None
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                kill_tree(proc)
+        try:
+            proc.stdout.close() if proc.stdout else None
+        except Exception:  # noqa: BLE001
+            pass
 
 
 if __name__ == "__main__":

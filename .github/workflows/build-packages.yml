@@ -1,6 +1,6 @@
-name: Пакеты
+name: Windows
 
-# Тег v0.1.14 создаёт релиз с готовыми файлами для Windows и Arch Linux.
+# Тег v* собирает Windows-приложение и прикрепляет файлы к релизу.
 on:
   push:
     tags: ["v*"]
@@ -13,6 +13,7 @@ jobs:
   windows:
     name: Windows (.exe)
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -53,52 +54,20 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
 
-  arch:
-    name: Arch Linux (.pkg.tar.zst)
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    container: archlinux:base-devel
-    steps:
-      - name: Подготовка контейнера
-        run: |
-          pacman-key --init
-          pacman-key --populate archlinux
-          pacman -Syu --noconfirm git nodejs npm python python-pip ffmpeg portaudio
-          useradd -m builder
-
-      - uses: actions/checkout@v4
-
-      - name: Сборка пакета
-        run: |
-          chown -R builder:builder "$GITHUB_WORKSPACE"
-          su builder -c "cd '$GITHUB_WORKSPACE' && python -m venv .venv && .venv/bin/pip install -r python/requirements.txt pyinstaller==6.22.3 && npm ci && ./scripts/build_arch.sh"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux
-          path: dist/*.pkg.tar.zst
-          if-no-files-found: error
-
   release:
     name: Релиз
     if: startsWith(github.ref, 'refs/tags/') && !cancelled()
-    needs: [windows, arch]
+    needs: [windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
-        continue-on-error: true
         with:
           name: windows
           path: artifacts
 
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          name: linux
-          path: artifacts
-
+      # Пакет Arch Linux собирается локально: ./scripts/build_arch.sh
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/*
+          files: artifacts/*.exe
           generate_release_notes: true
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true

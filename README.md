@@ -96,7 +96,8 @@ sudo pacman -U ./music-speed-changer-<версия>-1-x86_64.pkg.tar.zst
 
 Нужны Python 3.12 x64 и Node.js 20+. Результат — в `dist\`.
 Тег `v*` в GitHub запускает `.github/workflows/build-packages.yml`: он
-собирает exe и пакет Arch Linux и прикрепляет их к релизу.
+собирает exe на `windows-latest` и прикрепляет установщик и portable-файл
+к релизу. Пакет Arch Linux собирается только локально (`./scripts/build_arch.sh`).
 
 ### Сборка пакета из исходников
 
