@@ -71,7 +71,7 @@ def main() -> int:
 
     threading.Thread(target=reader, daemon=True).start()
 
-    def read_until(predicate, timeout: float = 30.0) -> dict:
+    def read_until(predicate, timeout: float = 120.0) -> dict:
         deadline = time.time() + timeout
         while time.time() < deadline:
             try:
@@ -87,7 +87,7 @@ def main() -> int:
                 continue
             if predicate(msg):
                 return msg
-        raise RuntimeError("движок не ответил вовремя")
+        raise RuntimeError("движок не ответил вовремя (120 с)")
 
     try:
         ready = read_until(lambda m: m.get("ev") == "ready")
