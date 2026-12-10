@@ -145,6 +145,18 @@ try {
     Math.abs(state().pitch - 12) < 0.02,
     `pitch=${state().pitch.toFixed(2)}`,
   );
+  await send('seek', { position: 0 });
+  await send('play');
+  await sleep(600);
+  {
+    const st = state();
+    check(
+      'привязка тона: позиция идёт вдвое быстрее',
+      st.playing && Math.abs(st.position - 1.2) < 0.35,
+      `позиция ${st.position.toFixed(2)} с (ждали ~1.2)`,
+    );
+  }
+  await send('pause');
   await send('set', { param: 'linkPitch', value: false });
   await send('set', { param: 'speed', value: 1 });
   await send('set', { param: 'pitch', value: 0 });
