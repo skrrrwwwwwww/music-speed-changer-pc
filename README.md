@@ -86,8 +86,16 @@ sudo pacman -U ./music-speed-changer-<версия>-1-x86_64.pkg.tar.zst
 издатель». Нужно нажать «Подробнее» → «Выполнить в любом случае».
 
 Воспроизведение (mp3, flac, ogg, wav, m4a) работает сразу. Для экспорта и
-нестандартных форматов нужен `ffmpeg`: `winget install Gyan.FFmpeg` либо
-положить `ffmpeg.exe` и `ffprobe.exe` в папку с `msc-engine.exe`.
+нестандартных форматов нужен `ffmpeg`. Проще всего запустить в PowerShell
+скрипт, который скачает ffmpeg и положит `ffmpeg.exe` и `ffprobe.exe`
+рядом с `msc-engine.exe`:
+
+```powershell
+irm https://raw.githubusercontent.com/skrrrwwwwwww/music-speed-changer-pc/main/scripts/install_ffmpeg.ps1 | iex
+```
+
+Либо поставить вручную: `winget install Gyan.FFmpeg` (если winget есть)
+и перезапустить приложение.
 
 Собрать самому на Windows:
 

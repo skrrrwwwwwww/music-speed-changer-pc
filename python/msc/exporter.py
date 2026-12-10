@@ -92,7 +92,9 @@ def _export_ffmpeg(
         f"rubberband=tempo={tempo:.6f}:pitch={pitch_f:.6f}"
         f":transients=crisp:smoothing=on:formant={'preserved' if formant else 'shifted'}"
     ]
-    filters.append("aresample=resampler=soxr")
+    # Без aresample=soxr: в сборках ffmpeg без libsoxr (например, Gyan
+    # essentials для Windows) фильтр падает с «resampling engine is
+    # unavailable». Обычный встроенный ресемплер ffmpeg работает везде.
 
     cmd = [FFMPEG, "-nostdin", "-v", "error", "-y"]
     if start is not None:
