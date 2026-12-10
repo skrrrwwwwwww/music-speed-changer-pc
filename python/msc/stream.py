@@ -5,7 +5,9 @@
         -> phase vocoder (rate = speed/p)  темп меняется, тон сохраняется
         -> sinc(p)                      сдвиг тона на p = 2^(полутон/12)
 
-Потребление исходника на один выходной семпл:
+При linked=True (тон вместе с темпом) вокодер работает с rate = 1, а темп и
+тон задаёт один post-ресемплер: p = speed, то есть 12 * log2(speed) полутонов.
+Потребление исходника на один выходной семпл в обоих режимах одно и то же:
 
     n_src = speed * sr_src / sr_dev
 
@@ -16,6 +18,8 @@
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 
@@ -202,6 +206,7 @@ class StreamPath:
         n_fft: int = PV_N_FFT,
         hop_syn: int = PV_HOP,
         phase_lock: bool = True,
+        linked: bool = False,
     ) -> None:
         self.fanout = SourceFanout(source, source.channels)
         self.channels = source.channels
@@ -210,6 +215,9 @@ class StreamPath:
         self.rho = self.sr_src / float(self.out_rate)
         self.speed = clamp_speed(speed)
         self.pitch = clamp_pitch(pitch)
+        # linked=True: тон привязан к темпу, «винил». Вокодер тогда работает
+        # 1:1, а темп и тон задаёт один ресемплер.
+        self.linked = bool(linked)
         self.gain = 1.0
         self._p = pitch_to_ratio(self.pitch)
 
@@ -242,8 +250,12 @@ class StreamPath:
 
     # ------------------------------------------------------------- параметры
     def _apply(self) -> None:
+        if self.linked:
+            # Vinyl: темп и тон меняются одним коэффициентом. Вокодер при
+            # rate=1 ничего не растягивает, а post-ресемплер даёт speed.
+            self.pitch = 12.0 * math.log2(self.speed)
         self._p = pitch_to_ratio(self.pitch)
-        rate = self.speed / self._p
+        rate = 1.0 if self.linked else self.speed / self._p
         for pv in self._pv:
             pv.set_rate(rate)
         for post in self._post:
@@ -254,7 +266,14 @@ class StreamPath:
         self._apply()
 
     def set_pitch(self, pitch: float) -> None:
+        # При привязанном тоне отдельный сдвиг не имеет смысла: тон задаёт темп.
+        if self.linked:
+            return
         self.pitch = clamp_pitch(pitch)
+        self._apply()
+
+    def set_linked(self, linked: bool) -> None:
+        self.linked = bool(linked)
         self._apply()
 
     def set_gain(self, gain: float) -> None:

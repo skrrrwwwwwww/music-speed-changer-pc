@@ -63,13 +63,16 @@ def export(
     on_progress: Optional[Progress] = None,
     out_rate: int = 44100,
     formant: bool = False,
+    linked: bool = False,
 ) -> dict:
     """Обрабатывает трек и сохраняет результат. Возвращает info результата."""
     if not have_ffmpeg():
         raise RuntimeError("ffmpeg не найден — экспорт невозможен")
     if mode == "rubberband" and rub_known_filters():
         return _export_ffmpeg(src_path, dst_path, speed, pitch, start, duration, on_progress, formant)
-    return _export_engine(src_path, dst_path, speed, pitch, start, duration, on_progress, out_rate)
+    return _export_engine(
+        src_path, dst_path, speed, pitch, start, duration, on_progress, out_rate, linked
+    )
 
 
 def _export_ffmpeg(
@@ -113,11 +116,12 @@ def _export_engine(
     duration: Optional[float],
     on_progress: Optional[Progress],
     out_rate: int,
+    linked: bool = False,
 ) -> dict:
     """Рендер нашим движком, кодирование ffmpeg'ом через stdin."""
     source = open_source(src_path)
     try:
-        path = StreamPath(source, out_rate, speed=speed, pitch=pitch)
+        path = StreamPath(source, out_rate, speed=speed, pitch=pitch, linked=linked)
         if start:
             path.seek(int(start * source.samplerate))
         total = duration or max(0.0, source.duration - (start or 0.0))

@@ -422,6 +422,19 @@ body {
 .pitch-panel {
   align-items: stretch;
 }
+/* Привязка тона к темпу: слайдер и пресеты не активны, значение считает движок. */
+.link-pitch-switch {
+  justify-content: center;
+  margin-top: 2px;
+}
+.pitch-panel.is-linked .slider-row,
+.pitch-panel.is-linked .pitch-presets {
+  opacity: 0.45;
+}
+.pitch-panel.is-linked .slider,
+.pitch-panel.is-linked .chip {
+  cursor: default;
+}
 .pitch-readout {
   text-align: center;
   font-variant-numeric: tabular-nums;

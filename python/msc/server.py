@@ -195,6 +195,7 @@ class Server:
             return {
                 "speedRange": [0.25, 4.0],
                 "pitchRange": [-12.0, 12.0],
+                "linkPitch": eng.link_pitch,
                 "ffmpeg": have_ffmpeg(),
                 "rubberband": exporter.rub_known_filters(),
                 "device": eng.device_info,
@@ -219,6 +220,7 @@ class Server:
                 "speed": float(msg.get("speed", 1.0)),
                 "pitch": float(msg.get("pitch", 0.0)),
                 "mode": str(msg.get("mode", "rubberband")),
+                "linked": bool(msg.get("linked", self.engine.link_pitch)),
                 "start": msg.get("start"),
                 "duration": msg.get("duration"),
                 "out_rate": self.engine.rate,

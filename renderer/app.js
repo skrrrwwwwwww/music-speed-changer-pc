@@ -19,6 +19,7 @@ const state = {
   duration: 0,
   speed: 1,
   pitch: 0,
+  linkPitch: true,
   volume: 0.9,
   loop: { enabled: false, start: 0, end: 0 },
   hasTrack: false,
@@ -38,6 +39,7 @@ function cacheDom() {
     'engine-status', 'track-title', 'track-sub', 'btn-open', 'btn-export',
     'wave', 'wave-hint', 'time-cur', 'time-total', 'loop-label',
     'knob', 'speed-value', 'speed-presets', 'pitch', 'pitch-value', 'pitch-presets',
+    'link-pitch', 'pitch-panel', 'pitch-note',
     'btn-play', 'btn-stop', 'btn-prev', 'btn-next',
     'loop-toggle', 'btn-loop-mark', 'btn-loop-mark-b', 'btn-loop-clear',
     'device', 'theme', 'colors', 'bpm-row', 'bpm', 'bpm-apply', 'opt-autoplay',
@@ -956,6 +958,11 @@ function applyState(s) {
   state.loop = s.loop;
   state.silent = s.silent;
   if (Math.abs(s.speed - state.speed) > 1e-6) setSpeed(s.speed, { silentUi: true });
+  if (typeof s.linkPitch === 'boolean' && s.linkPitch !== state.linkPitch) {
+    state.linkPitch = s.linkPitch;
+    el['link-pitch'].checked = s.linkPitch;
+    syncLinkUi();
+  }
   if (Math.abs(s.pitch - state.pitch) > 1e-6) setPitch(s.pitch, { silentUi: true });
   el['time-cur'].textContent = fmtTime(s.position);
   el['time-total'].textContent = fmtTime(s.duration);
@@ -1045,7 +1052,12 @@ function setupNumberField(input, { get, set, min, max, bigStep = 1 }) {
 }
 
 function setPitch(v, { silentUi = false } = {}) {
-  const val = Math.min(PITCH_MAX, Math.max(PITCH_MIN, Math.round(v * 100) / 100));
+  // При привязке тон задаёт темп, руками его менять нельзя.
+  if (state.linkPitch && !silentUi) return;
+  // В режиме «винил» тон может уйти за ±12: 4× это +24 полутона.
+  const lo = state.linkPitch ? -24 : PITCH_MIN;
+  const hi = state.linkPitch ? 24 : PITCH_MAX;
+  const val = Math.min(hi, Math.max(lo, Math.round(v * 100) / 100));
   state.pitch = val;
   el.pitch.value = String(val);
   // Не затираем то, что пользователь прямо сейчас набирает.
@@ -1056,6 +1068,23 @@ function setPitch(v, { silentUi = false } = {}) {
     chip.classList.toggle('is-active', Math.abs(Number(chip.dataset.pitch) - val) < 0.005);
   });
   if (!silentUi) send('set', { param: 'pitch', value: val });
+}
+
+/** Блокирует ручной тон, пока он привязан к темпу. */
+function syncLinkUi() {
+  const on = !!state.linkPitch;
+  el['pitch-panel'].classList.toggle('is-linked', on);
+  el.pitch.disabled = on;
+  el['pitch-value'].disabled = on;
+  el['pitch-value'].title = on
+    ? 'Тон задаётся темпом'
+    : 'Кликните и введите значение с точностью до сотых';
+  el['pitch-presets'].querySelectorAll('.chip').forEach((chip) => {
+    chip.disabled = on;
+  });
+  el['pitch-note'].textContent = on
+    ? 'Тон следует за темпом: 2× поднимает на октаву. Снимите галочку «Тон вместе с темпом», чтобы менять темп без смены тона.'
+    : 'Отрицательные значения опускают голос/скрипку, положительные — поднимают. Тон и темп независимы.';
 }
 
 const VOLUME_MIN = 0;
@@ -1096,6 +1125,10 @@ function onEngineEvent(ev) {
     case 'ready': {
       el['engine-status'].textContent = `движок готов · pid ${ev.pid}`;
       showEngineInfo(ev);
+      // Движок стартует с привязкой тона по умолчанию. После перезапуска
+      // (смена звуковой карты, падение) возвращаем выбор пользователя.
+      const linked = el['link-pitch'].checked;
+      window.msc.cmd('set', { param: 'linkPitch', value: linked }).catch(() => {});
       break;
     }
     case 'state':
@@ -1555,6 +1588,7 @@ async function doExport() {
     speed: state.speed,
     pitch: state.pitch,
     mode: 'rubberband',
+    linked: state.linkPitch,
   });
 }
 
@@ -1656,6 +1690,28 @@ function setupUi() {
     const chip = e.target.closest('.chip');
     if (chip) setPitch(Number(chip.dataset.pitch));
   });
+
+  // Привязка тона к темпу: сохраняется и уходит в движок.
+  el['link-pitch'].addEventListener('change', (e) => {
+    const on = e.target.checked;
+    state.linkPitch = on;
+    syncLinkUi();
+    send('set', { param: 'linkPitch', value: on });
+    window.msc.setSetting('linkPitch', on).catch(() => {});
+  });
+
+  // Колесо мыши над ползунком тона (и подписями −12/+12) — шаг 0.1,
+  // с Shift — 0.01. Пока тон привязан к темпу, колесо ничего не делает.
+  el.pitch.closest('.slider-row').addEventListener(
+    'wheel',
+    (e) => {
+      if (state.linkPitch || !e.deltaY) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 0.01 : 0.1;
+      setPitch(state.pitch + (e.deltaY > 0 ? -step : step));
+    },
+    { passive: false },
+  );
 
   // Ввод тона с клавиатуры: применяем по Enter или при потере фокуса.
   setupNumberField(el['pitch-value'], {
@@ -1878,6 +1934,7 @@ function init() {
   setupUi();
   setSpeed(1, { silentUi: true });
   setPitch(0, { silentUi: true });
+  syncLinkUi();
   drawKnob();
   drawWave();
 
@@ -1900,6 +1957,15 @@ function init() {
   (async () => {
     try {
       showEngineInfo(await window.msc.cmd('capabilities'));
+      // Сохранённый выбор «тон вместе с темпом»; по умолчанию включён.
+      let linked = true;
+      try {
+        linked = (await window.msc.getSettings()).linkPitch !== false;
+      } catch {
+        /* настройки недоступны — остаётся значение по умолчанию */
+      }
+      await window.msc.cmd('set', { param: 'linkPitch', value: linked });
+      el['link-pitch'].checked = linked;
       applyState(await window.msc.cmd('state'));
       setStatus('Готов. Откройте аудиофайл (Ctrl+O).');
     } catch (err) {

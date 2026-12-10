@@ -83,11 +83,15 @@
             <button class="chip" data-speed="1.5">1.5×</button>
             <button class="chip" data-speed="2">2×</button>
           </div>
+          <label class="switch link-pitch-switch" title="Как на виниле: скорость меняется вместе с тональностью">
+            <input id="link-pitch" type="checkbox" checked />
+            <span>Тон вместе с темпом</span>
+          </label>
         </div>
 
         <!-- Тон -->
-        <div class="panel pitch-panel">
-          <div class="panel-title">Тон (без смены темпа)</div>
+        <div class="panel pitch-panel" id="pitch-panel">
+          <div class="panel-title">Тон</div>
           <div class="pitch-readout">
             <input
               id="pitch-value"
@@ -117,9 +121,9 @@
             <button class="chip small" data-pitch="7">+7</button>
             <button class="chip small" data-pitch="12">+12</button>
           </div>
-          <div class="note">
-            Отрицательные значения опускают голос/скрипку, положительные — поднимают.
-            Тон и темп независимы: можно менять одно, не трогая другого.
+          <div class="note" id="pitch-note">
+            Тон следует за темпом: 2× поднимает на октаву. Снимите галочку
+            «Тон вместе с темпом», чтобы менять темп без смены тона.
           </div>
         </div>
 

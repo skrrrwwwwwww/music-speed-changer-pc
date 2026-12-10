@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import threading
 import time
@@ -138,6 +139,9 @@ class Engine:
 
         self.speed = 1.0
         self.pitch = 0.0
+        # По умолчанию тон привязан к темпу: 2x звучит на октаву выше.
+        # Кому нужно менять темп, не трогая тон, выключает это в интерфейсе.
+        self.link_pitch = True
         self.volume = 0.9
         self.loop_enabled = False
         self.loop_start = 0.0
@@ -229,7 +233,7 @@ class Engine:
             self.loop_enabled = False
             self.loop_start = self.loop_end = 0.0
             self._pos_override = 0.0
-            self._stream = StreamPath(source, self.rate, phase_lock=self.phase_lock)
+            self._stream = StreamPath(source, self.rate, phase_lock=self.phase_lock, linked=self.link_pitch)
             self._stream.set_gain(self.volume)
             self._stream_pos = 0.0
             self._heard = (0.0, self.speed)
@@ -386,12 +390,26 @@ class Engine:
         with self.lock:
             if param == "speed":
                 self.speed = clamp_speed(float(value))
+                if self.link_pitch:
+                    # Тон едет вместе с темпом, как на виниле.
+                    self.pitch = self._pitch_for_speed()
                 if self._stream:
                     self._stream.set_speed(self.speed)
             elif param == "pitch":
-                self.pitch = clamp_pitch(float(value))
+                if not self.link_pitch:
+                    self.pitch = clamp_pitch(float(value))
+                    if self._stream:
+                        self._stream.set_pitch(self.pitch)
+            elif param == "linkPitch":
+                self.link_pitch = bool(value)
+                if self.link_pitch:
+                    self.pitch = self._pitch_for_speed()
+                else:
+                    self.pitch = clamp_pitch(self.pitch)
                 if self._stream:
-                    self._stream.set_pitch(self.pitch)
+                    self._stream.set_linked(self.link_pitch)
+                    if not self.link_pitch:
+                        self._stream.set_pitch(self.pitch)
             elif param == "volume":
                 self.volume = float(max(0.0, min(2.0, value)))
                 if self._stream:
@@ -409,6 +427,10 @@ class Engine:
                 if self._stream:
                     self._stream.set_phase_lock(self.phase_lock)
         self._wake.set()
+
+    def _pitch_for_speed(self) -> float:
+        """Сколько полутонов добавляет текущая скорость (12 * log2(speed))."""
+        return float(12.0 * math.log2(max(1e-6, self.speed)))
 
     def toggle_loop(self) -> bool:
         with self.lock:
@@ -444,6 +466,7 @@ class Engine:
                 "duration": dur,
                 "speed": self.speed,
                 "pitch": self.pitch,
+                "linkPitch": self.link_pitch,
                 "volume": self.volume,
                 "channels": self.channels,
                 "rate": self.rate,

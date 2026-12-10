@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 import sys
 import time
@@ -140,9 +141,9 @@ def test_vocoder() -> None:
 
 
 # ----------------------------------------------------------------- StreamPath
-def _render(speed: float, pitch: float, dur: float = 1.0, sr: int = SR) -> np.ndarray:
+def _render(speed: float, pitch: float, dur: float = 1.0, sr: int = SR, linked: bool = False) -> np.ndarray:
     src = MemorySource(tone(220.0, dur, sr), sr)
-    path = StreamPath(src, sr, speed=speed, pitch=pitch)
+    path = StreamPath(src, sr, speed=speed, pitch=pitch, linked=linked)
     out = [path.read(1 << 15) for _ in range(int(dur * sr / 4096) + 6)]
     out.append(path.flush())
     blocks = [b for b in out if b.shape[1]]
@@ -167,6 +168,15 @@ def test_path() -> None:
 
     y = _render(1.0, -12.0)
     check("StreamPath: -12 полутонов -> 110 Гц", freq_ok(y, 110), f"{dominant_freq(y):.1f}")
+
+    # Режим «винил»: тон привязан к темпу.
+    y = _render(2.0, 0.0, linked=True)
+    check("StreamPath: винил 2x -> тон 440 Гц", freq_ok(y, 440), f"{dominant_freq(y):.1f}")
+    check("StreamPath: винил 2x -> вдвое короче", dur_ok(y, SR / 2), f"{y.size}/{SR // 2}")
+
+    y = _render(4.0, 0.0, linked=True)
+    check("StreamPath: винил 4x -> тон 880 Гц", freq_ok(y, 880), f"{dominant_freq(y):.1f}")
+    check("StreamPath: винил 4x -> вчетверо короче", dur_ok(y, SR / 4), f"{y.size}/{SR // 4}")
 
     y = _render(1.5, -5.0)
     check("StreamPath: 1.5x -> короче в 1.5 раза", dur_ok(y, SR / 1.5), f"{y.size}")
@@ -460,6 +470,48 @@ def test_engine_silent() -> None:
     os.unlink(path)
 
 
+def test_link_pitch() -> None:
+    from msc.engine import Engine
+
+    eng = Engine(silent=True)
+    try:
+        check("Привязка: включена по умолчанию", eng.state().get("linkPitch") is True)
+        eng.set("speed", 2.0)
+        check(
+            "Привязка: 2x -> +12 полутонов",
+            abs(eng.state()["pitch"] - 12.0) < 0.01,
+            f"{eng.state()['pitch']:.2f}",
+        )
+        eng.set("pitch", 5.0)
+        check(
+            "Привязка: ручной тон игнорируется",
+            abs(eng.state()["pitch"] - 12.0) < 0.01,
+            f"{eng.state()['pitch']:.2f}",
+        )
+        eng.set("linkPitch", False)
+        check("Привязка: флаг выключается", eng.state().get("linkPitch") is False)
+        check(
+            "Привязка: при выключении тон обрезан до +12",
+            abs(eng.state()["pitch"] - 12.0) < 0.01,
+            f"{eng.state()['pitch']:.2f}",
+        )
+        eng.set("speed", 1.5)
+        check(
+            "Привязка: без привязки скорость не меняет тон",
+            abs(eng.state()["pitch"] - 12.0) < 0.01,
+            f"{eng.state()['pitch']:.2f}",
+        )
+        eng.set("linkPitch", True)
+        expect = 12.0 * math.log2(1.5)
+        check(
+            "Привязка: включили назад -> тон из скорости",
+            abs(eng.state()["pitch"] - expect) < 0.01,
+            f"{eng.state()['pitch']:.2f} ≈ {expect:.2f}",
+        )
+    finally:
+        eng.close()
+
+
 def test_play_restarts_after_end() -> None:
     """После конца трека Play запускает его заново, а не с последних мс."""
     from msc.engine import Engine
@@ -726,6 +778,15 @@ def test_export() -> None:
             abs(dominant_freq(np.asarray(data, dtype=np.float32), rate) - 220) < 4,
             f"{dominant_freq(np.asarray(data, dtype=np.float32), rate):.1f} Гц",
         )
+
+    # «Винил» в экспорте: тон едет вместе с темпом.
+    exporter.export(src_path, dst_path, speed=2.0, pitch=12.0, mode="engine", linked=True)
+    info = sf.info(dst_path)
+    check("Export[engine]: винил 2x -> вдвое короче", abs(info.duration - 1.0) < 0.15, f"{info.duration:.2f} c")
+    data, rate = sf.read(dst_path)
+    hz = dominant_freq(np.asarray(data, dtype=np.float32), rate)
+    check("Export[engine]: винил 2x -> тон 440 Гц", abs(hz - 440) < 12, f"{hz:.0f} Гц")
+
     for p in (src_path, dst_path):
         if os.path.exists(p):
             os.unlink(p)
@@ -743,6 +804,7 @@ def main() -> int:
     test_output_device_pick()
     test_output_stream_uses_chosen_device()
     test_engine_silent()
+    test_link_pitch()
     test_play_restarts_after_end()
     test_loop_and_repeat()
     test_server_protocol()

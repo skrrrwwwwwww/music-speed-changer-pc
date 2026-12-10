@@ -103,6 +103,8 @@ try {
   }
 
   await send('load', { path: path.join(TMP, TRACKS[1]) });
+  // Сначала проверяем независимые темп и тон.
+  await send('set', { param: 'linkPitch', value: false });
   for (const [speed, pitch] of [
     [1, 0],
     [2, 0],
@@ -126,6 +128,32 @@ try {
     await send('pause');
   }
   check('без потерь в очереди', state().underruns <= 6, `underruns=${state().underruns}`);
+
+  // «Винил»: тон едет вместе с темпом.
+  await send('set', { param: 'linkPitch', value: true });
+  await send('set', { param: 'speed', value: 2 });
+  await sleep(120);
+  check(
+    'привязка тона: 2× -> +12 st',
+    Math.abs(state().pitch - 12) < 0.02,
+    `pitch=${state().pitch.toFixed(2)}`,
+  );
+  await send('set', { param: 'pitch', value: 5 });
+  await sleep(120);
+  check(
+    'привязка тона: ручной тон игнорируется',
+    Math.abs(state().pitch - 12) < 0.02,
+    `pitch=${state().pitch.toFixed(2)}`,
+  );
+  await send('set', { param: 'linkPitch', value: false });
+  await send('set', { param: 'speed', value: 1 });
+  await send('set', { param: 'pitch', value: 0 });
+  await sleep(120);
+  check(
+    'привязка тона: выключена, тон снова свободный',
+    state().linkPitch === false && Math.abs(state().pitch) < 0.01,
+    `linkPitch=${state().linkPitch} pitch=${state().pitch.toFixed(2)}`,
+  );
 
   await send('set', { param: 'speed', value: 1 });
   await send('seek', { position: 2.0 });

@@ -51,7 +51,7 @@ function safeJson(value) {
 /* --------------------------------------------------------------- настройки */
 /* Живут в файле, а не в localStorage: открыть файл из проводника можно и
    когда окно ещё не создано, и настройка нужна до готовности renderer. */
-const DEFAULTS = { autoplayExternal: true, theme: 'system', colors: 'standard' };
+const DEFAULTS = { autoplayExternal: true, theme: 'system', colors: 'standard', linkPitch: true };
 const THEMES = new Set(['system', 'light', 'dark']);
 const COLOR_MODES = new Set(['standard', 'system']);
 const SETTINGS_FILE = path.join(app.getPath('userData'), 'settings.json');
